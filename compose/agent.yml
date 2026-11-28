@@ -1,4 +1,4 @@
-# CamStack agent on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
+# Dominevo agent on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
 # into /opt/camstack/docker-compose.yml inside the LXC.
 services:
   camstack:

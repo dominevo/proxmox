@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install CamStack into a Proxmox VE LXC (Ubuntu 24.04 + Docker CE + amd image).
+# Install Dominevo into a Proxmox VE LXC (Ubuntu 24.04 + Docker CE + amd image).
 # Run on the PVE HOST (needs `pct`), not inside a container.
 #
 #   ROLE=hub  VMID=200 bash install-camstack-proxmox.sh
@@ -20,7 +20,7 @@ set -euo pipefail
 PCT=$(command -v pct || true)
 if [ -z "$PCT" ]; then
   echo "pct not found. Run this on the Proxmox host."
-  echo "Docs: https://camstack-docs.zentik.app/docs/installation/proxmox"
+  echo "Docs: https://docs.dominevo.app/docs/installation/proxmox"
   exit 1
 fi
 
@@ -120,13 +120,13 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 COMPOSE_SRC="$SCRIPT_DIR/compose/$COMPOSE_NAME"
 if [ ! -f "$COMPOSE_SRC" ]; then
   # curl|bash: compose files sit next to this script on the same raw GitHub tree
-  RAW_BASE="${CAMSTACK_PROXMOX_RAW:-https://raw.githubusercontent.com/camstack/proxmox/main}"
+  RAW_BASE="${CAMSTACK_PROXMOX_RAW:-https://raw.githubusercontent.com/dominevo/proxmox/main}"
   mkdir -p /tmp/camstack-proxmox-compose
   curl -fsSL "$RAW_BASE/compose/$COMPOSE_NAME" -o "/tmp/camstack-proxmox-compose/$COMPOSE_NAME"
   COMPOSE_SRC="/tmp/camstack-proxmox-compose/$COMPOSE_NAME"
 fi
 
-echo "=== CamStack Proxmox install ==="
+echo "=== Dominevo Proxmox install ==="
 echo "ROLE=$ROLE VMID=$VMID hostname=$HOSTNAME image=$IMAGE_TAG"
 
 if pct config "$VMID" >/dev/null 2>&1; then
@@ -315,7 +315,7 @@ if [ "$PASS_ACCEL" = "auto" ]; then
   if lspci -n 2>/dev/null | grep -q ' 1ac1:089a' && ! compgen -G '/dev/apex_*' >/dev/null; then
     echo "  Coral PCIe/M.2 card found but no /dev/apex_* node: the host driver is missing."
     echo "  Install it on this host (opt-in), then reboot and re-run the install:"
-    echo "    curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/install-camstack-proxmox.sh \\"
+    echo "    curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \\"
     echo "      | bash -s -- --install-coral-pcie-driver"
   fi
   if coral_usb_present; then
@@ -454,7 +454,7 @@ pct push "$VMID" "$COMPOSE_TMP" /opt/camstack/docker-compose.yml
 pct push "$VMID" "$ENV_TMP" /opt/camstack/.env
 rm -f "$COMPOSE_TMP" "$ENV_TMP"
 
-echo "Pulling image and starting CamStack…"
+echo "Pulling image and starting Dominevo…"
 pct exec "$VMID" -- bash -c 'cd /opt/camstack && docker compose --env-file .env pull && docker compose --env-file .env up -d'
 
 CT_IP=$(pct exec "$VMID" -- bash -c "ip -4 -o addr show eth0 | awk '{print \$4}' | cut -d/ -f1" | head -1 || true)
@@ -475,7 +475,7 @@ if [ -z "$RECORDINGS_HOST_PATH" ]; then
   echo ""
   echo "Recordings are on the CT rootfs (/opt/camstack/recordings) — fine for smoke tests."
   echo "When you attach a real HD, bind it with (on this PVE host):"
-  echo "  curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/setup-camstack-recordings-volume.sh \\"
+  echo "  curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \\"
   echo "    | VMID=$VMID bash -s -- /mnt/<your-hd>/camstack-$ROLE"
   echo "  # or:  … bash -s -- --storage <pve-directory-storage-id>"
 fi

@@ -1,4 +1,4 @@
-# CamStack hub on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
+# Dominevo hub on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
 # into /opt/camstack/docker-compose.yml inside the LXC.
 services:
   camstack:

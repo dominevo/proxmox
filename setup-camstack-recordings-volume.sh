@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bind a host disk directory into a CamStack LXC at /opt/camstack/recordings
+# Bind a host disk directory into a Dominevo LXC at /opt/camstack/recordings
 # (the path Docker already maps to CAMSTACK_MEDIA_ROOT=/recordings).
 #
 # Run on the PVE HOST after install-camstack-proxmox.sh — when a real HD is
@@ -113,7 +113,7 @@ host_uid_for_ct_uid() {
 }
 
 if ! pct config "$VMID" >/dev/null 2>&1; then
-  echo "CT $VMID not found. Install CamStack first (install-camstack-proxmox.sh)."
+  echo "CT $VMID not found. Install Dominevo first (install-camstack-proxmox.sh)."
   exit 1
 fi
 
@@ -124,7 +124,7 @@ echo "Host path: $HOST_DIR"
 echo "CT mount:  $CT_MP"
 
 mkdir -p "$HOST_DIR"
-# Marker so operators can see the volume was prepared for CamStack
+# Marker so operators can see the volume was prepared for Dominevo
 mkdir -p "$HOST_DIR/.camstack-media"
 chown -R "$HOST_UID:$HOST_GID" "$HOST_DIR"
 chmod 0750 "$HOST_DIR"
@@ -141,7 +141,7 @@ if [ -n "$EXISTING" ]; then
   echo ""
 fi
 
-echo "Stopping CamStack container (if running)…"
+echo "Stopping Dominevo container (if running)…"
 pct exec "$VMID" -- bash -c 'cd /opt/camstack 2>/dev/null && docker compose --env-file .env stop 2>/dev/null || true' || true
 
 echo "Stopping CT $VMID…"
@@ -183,7 +183,7 @@ pct exec "$VMID" -- bash -c "
   df -h '$CT_MP'
 "
 
-echo "Starting CamStack…"
+echo "Starting Dominevo…"
 pct exec "$VMID" -- bash -c 'cd /opt/camstack && docker compose --env-file .env up -d'
 
 echo ""
@@ -191,7 +191,7 @@ echo "=== Recordings volume attached ==="
 echo "Host: $HOST_DIR  (owner ${HOST_UID}:${HOST_GID})"
 echo "CT:   $CT_MP  →  container /recordings (CAMSTACK_MEDIA_ROOT)"
 echo ""
-echo "In the CamStack admin UI, point the Recordings storage location at"
+echo "In the Dominevo admin UI, point the Recordings storage location at"
 echo "/recordings (default when CAMSTACK_MEDIA_ROOT=/recordings)."
 echo ""
 echo "Hub + agent on one host: repeat with a second subdirectory for VMID=201."

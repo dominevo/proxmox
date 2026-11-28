@@ -1,11 +1,11 @@
-# CamStack on Proxmox VE
+# Dominevo on Proxmox VE
 
-Public install scripts for running CamStack in an **unprivileged LXC** on
+Public install scripts for running Dominevo in an **unprivileged LXC** on
 Proxmox VE (Ubuntu 24.04 + Docker CE), using the **AMD** image variant
 (`ghcr.io/camstack/camstack:amd-latest`).
 
 Unraid templates live separately in
-[camstack/unraid-templates](https://github.com/camstack/unraid-templates).
+[camstack/unraid-templates](https://github.com/dominevo/unraid-templates).
 
 ## One image, two roles
 
@@ -53,15 +53,15 @@ the sysctl, it must be set on the PVE host instead.
 ## Install (on the PVE host)
 
 The full setup path, from hardware check to first camera, is
-[Get started](https://camstack-docs.zentik.app/docs/get-started).
+[Get started](https://docs.dominevo.app/docs/get-started).
 
 ```bash
 # Hub (default VMID 200)
-curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/install-camstack-proxmox.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
   | bash
 
 # Agent joining an existing hub (default VMID 201)
-curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/install-camstack-proxmox.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
   | ROLE=agent CAMSTACK_HUB_ADDRESS=192.168.1.9 CAMSTACK_NODE_ID=my-amd-box bash
 ```
 
@@ -102,12 +102,12 @@ compose change.
 # 1) Mount / format the HD on the PVE host yourself (fdisk, zfs, or a
 #    Datacenter → Storage → Directory pointing at the disk).
 
-# 2) Bind into the CamStack CT (hub example, VMID 200):
-curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/setup-camstack-recordings-volume.sh \
+# 2) Bind into the Dominevo CT (hub example, VMID 200):
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \
   | VMID=200 bash -s -- /mnt/recordings-hd/camstack-hub
 
 # Or, if you created a Proxmox Directory storage named e.g. bulk-hdd:
-curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/setup-camstack-recordings-volume.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \
   | VMID=200 bash -s -- --storage bulk-hdd
 # → uses /mnt/pve/bulk-hdd/mounts/camstack-<hostname>
 ```
@@ -122,7 +122,7 @@ curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/setup-camstac
    - `chown` to the unprivileged idmap for container uid `1001` (usually host `101001`)
    - `pct set -mpN <host>,mp=/opt/camstack/recordings`
    - restart the CT and `docker compose up -d`
-4. In CamStack admin: Recordings storage location stays on `/recordings`
+4. In Dominevo admin: Recordings storage location stays on `/recordings`
    (matches `CAMSTACK_MEDIA_ROOT`).
 5. If the CT already wrote media on the rootfs under that path, **move or
    backup first** — the bind hides the old tree without deleting it.
@@ -155,9 +155,9 @@ owned on the host by the CT's uid 1001 (`100000 + 1001` with the default idmap).
 Two hops: the driver runs on the **PVE host**, the device node goes into the
 **CT** as a `devN:` entry, and the compose inside the CT passes it on to the
 **Docker container**. Full guide:
-[Accelerator passthrough](https://camstack-docs.zentik.app/docs/installation/accelerators).
+[Accelerator passthrough](https://docs.dominevo.app/docs/installation/accelerators).
 
-Not sure what the host has? Run `npx camstack host-check` on it (Node 24+;
+Not sure what the host has? Run `npx dominevo host-check` on it (Node 24+;
 read-only, nothing is sent): it lists the accelerators, NVIDIA cards included,
 and the `devN:` lines.
 
@@ -173,7 +173,7 @@ and uncomments the matching lines in `/opt/camstack/docker-compose.yml`:
 | NVIDIA | never automatic | host driver, the same driver in the CT, NVIDIA Container Toolkit, then `gpus: all` and `IMAGE_TAG=ghcr.io/camstack/camstack:nvidia-latest` (`nvidia-legacy-latest` for GTX 10 / 9) |
 | Older Intel iGPU (Gen8-Gen11) | as Intel iGPU | install with `IMAGE_TAG=ghcr.io/camstack/camstack:intel-legacy-latest` |
 
-The card is passed by its PCI path because `/dev/dri/cardN` follows probe order and can change between boots (with or without a boot framebuffer the same iGPU is `card0` or `card1`); a CT whose `devN` names a node that is gone does not start (`Device /dev/dri/card1 does not exist`). Re-running the install rewrites an existing `/dev/dri/cardN` entry to the PCI path. `renderD*` keeps its name, because CamStack opens `/dev/dri/renderD128` by name.
+The card is passed by its PCI path because `/dev/dri/cardN` follows probe order and can change between boots (with or without a boot framebuffer the same iGPU is `card0` or `card1`); a CT whose `devN` names a node that is gone does not start (`Device /dev/dri/card1 does not exist`). Re-running the install rewrites an existing `/dev/dri/cardN` entry to the PCI path. `renderD*` keeps its name, because Dominevo opens `/dev/dri/renderD128` by name.
 
 Every device line in the compose is commented per hardware; Docker refuses to
 start with a device the CT does not have, so uncomment only what you passed.
@@ -209,7 +209,7 @@ available), creates the `apex` group and the udev rule
 install and never reboots for you:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/camstack/proxmox/main/install-camstack-proxmox.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
   | bash -s -- --install-coral-pcie-driver
 reboot                  # load on a clean boot
 ls -l /dev/apex_*       # expect crw-rw---- root apex
