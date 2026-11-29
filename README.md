@@ -2,14 +2,14 @@
 
 Public install scripts for running Dominevo in an **unprivileged LXC** on
 Proxmox VE (Ubuntu 24.04 + Docker CE), using the **AMD** image variant
-(`ghcr.io/camstack/camstack:amd-latest`).
+(`ghcr.io/dominevo/dominevo:amd-latest`).
 
 Unraid templates live separately in
-[camstack/unraid-templates](https://github.com/dominevo/unraid-templates).
+[dominevo/unraid-templates](https://github.com/dominevo/unraid-templates).
 
 ## One image, two roles
 
-`CAMSTACK_ROLE=hub|agent` selects the role. Hub and agent on the **same**
+`DOMINEVO_ROLE=hub|agent` selects the role. Hub and agent on the **same**
 Proxmox host need **two containers** (host networking would collide on
 4443/4444/6443).
 
@@ -57,17 +57,17 @@ The full setup path, from hardware check to first camera, is
 
 ```bash
 # Hub (default VMID 200)
-curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-dominevo-proxmox.sh \
   | bash
 
 # Agent joining an existing hub (default VMID 201)
-curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
-  | ROLE=agent CAMSTACK_HUB_ADDRESS=192.168.1.9 CAMSTACK_NODE_ID=my-amd-box bash
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-dominevo-proxmox.sh \
+  | ROLE=agent DOMINEVO_HUB_ADDRESS=192.168.1.9 DOMINEVO_NODE_ID=my-amd-box bash
 ```
 
 An agent is not given a secret: pair it from the hub (Cluster → Nodes → Agents found on the network, or Add by address with the CT IP on port 4444) and confirm the same six-digit code on the hub and on the agent page (`http://<ct-ip>:4444`).
 
-Or clone this repo and run `./install-camstack-proxmox.sh` (loads `compose/`
+Or clone this repo and run `./install-dominevo-proxmox.sh` (loads `compose/`
 from disk).
 
 ### Useful env vars
@@ -76,26 +76,26 @@ from disk).
 | --- | --- | --- |
 | `ROLE` | `hub` | `hub` or `agent` |
 | `VMID` | `200` / `201` | LXC id |
-| `HOSTNAME_CT` | `camstack` / `camstack-agent` | CT hostname |
+| `HOSTNAME_CT` | `dominevo` / `dominevo-agent` | CT hostname |
 | `CORES` / `MEMORY_MB` / `DISK_GB` | `8` / `8192` / `64` | resources |
 | `STORAGE` | auto `local-lvm` or `local-zfs` | rootfs storage |
-| `IMAGE_TAG` | `ghcr.io/camstack/camstack:amd-latest` | override image |
-| `RECORDINGS_HOST_PATH` | — | optional host dir bound now at `/opt/camstack/recordings` |
-| `BACKUPS_HOST_PATH` | — | optional host dir bound now at `/opt/camstack/backups` (Docker `/backups`) |
-| `CAMSTACK_HUB_ADDRESS` | — | agent: hub IP/hostname |
-| `CAMSTACK_NODE_ID` | CT hostname | agent: stable node id |
+| `IMAGE_TAG` | `ghcr.io/dominevo/dominevo:amd-latest` | override image |
+| `RECORDINGS_HOST_PATH` | — | optional host dir bound now at `/opt/dominevo/recordings` |
+| `BACKUPS_HOST_PATH` | — | optional host dir bound now at `/opt/dominevo/backups` (Docker `/backups`) |
+| `DOMINEVO_HUB_ADDRESS` | — | agent: hub IP/hostname |
+| `DOMINEVO_NODE_ID` | CT hostname | agent: stable node id |
 | `PASS_ACCEL` | `auto` | `auto` passes every accelerator the host has (see below); `none` passes nothing |
 | `--force` | — | destroy existing VMID and recreate |
 | `--install-coral-pcie-driver` | — | opt-in host step: build the Coral PCIe/M.2 driver, then exit (see below) |
 
 ## Recordings on a real HD (do this when the disk arrives)
 
-By default media lands on the **CT rootfs** (`/opt/camstack/recordings` →
+By default media lands on the **CT rootfs** (`/opt/dominevo/recordings` →
 container `/recordings`). That is only for smoke tests.
 
 When a real disk is mounted on the PVE host, bind it into the CT with
-[`setup-camstack-recordings-volume.sh`](setup-camstack-recordings-volume.sh).
-Docker already maps that CT path to `CAMSTACK_MEDIA_ROOT=/recordings` — no
+[`setup-dominevo-recordings-volume.sh`](setup-dominevo-recordings-volume.sh).
+Docker already maps that CT path to `DOMINEVO_MEDIA_ROOT=/recordings` — no
 compose change.
 
 ```bash
@@ -103,27 +103,27 @@ compose change.
 #    Datacenter → Storage → Directory pointing at the disk).
 
 # 2) Bind into the Dominevo CT (hub example, VMID 200):
-curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \
-  | VMID=200 bash -s -- /mnt/recordings-hd/camstack-hub
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-dominevo-recordings-volume.sh \
+  | VMID=200 bash -s -- /mnt/recordings-hd/dominevo-hub
 
 # Or, if you created a Proxmox Directory storage named e.g. bulk-hdd:
-curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-dominevo-recordings-volume.sh \
   | VMID=200 bash -s -- --storage bulk-hdd
-# → uses /mnt/pve/bulk-hdd/mounts/camstack-<hostname>
+# → uses /mnt/pve/bulk-hdd/mounts/dominevo-<hostname>
 ```
 
 ### Checklist for the HD
 
 1. **Host path exists** and has free space (`df -h`).
 2. **One subdirectory per CT** if hub-dev and agent share the disk  
-   (`…/camstack-hub` and `…/camstack-agent`) — never the same directory on two VMIDs.
+   (`…/dominevo-hub` and `…/dominevo-agent`) — never the same directory on two VMIDs.
 3. Run the setup script on the **PVE host** (needs `pct`). It will:
-   - create the dir + `.camstack-media` marker
+   - create the dir + `.dominevo-location` marker
    - `chown` to the unprivileged idmap for container uid `1001` (usually host `101001`)
-   - `pct set -mpN <host>,mp=/opt/camstack/recordings`
+   - `pct set -mpN <host>,mp=/opt/dominevo/recordings`
    - restart the CT and `docker compose up -d`
 4. In Dominevo admin: Recordings storage location stays on `/recordings`
-   (matches `CAMSTACK_MEDIA_ROOT`).
+   (matches `DOMINEVO_MEDIA_ROOT`).
 5. If the CT already wrote media on the rootfs under that path, **move or
    backup first** — the bind hides the old tree without deleting it.
 
@@ -132,22 +132,22 @@ curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstac
 If the disk is already mounted when you create the CT:
 
 ```bash
-RECORDINGS_HOST_PATH=/mnt/recordings-hd/camstack-hub \
-  bash install-camstack-proxmox.sh
+RECORDINGS_HOST_PATH=/mnt/recordings-hd/dominevo-hub \
+  bash install-dominevo-proxmox.sh
 ```
 
 ### Backups on a second disk
 
 At first install, pass the host directory and the script binds it at
-`/opt/camstack/backups` (compose maps that path to `/backups`, the image's
-`CAMSTACK_BACKUP_ROOT`) and sets its ownership:
+`/opt/dominevo/backups` (compose maps that path to `/backups`, the image's
+`DOMINEVO_BACKUP_ROOT`) and sets its ownership:
 
 ```bash
-BACKUPS_HOST_PATH=/mnt/backup-hd/camstack-hub \
-  bash install-camstack-proxmox.sh
+BACKUPS_HOST_PATH=/mnt/backup-hd/dominevo-hub \
+  bash install-dominevo-proxmox.sh
 ```
 
-On an existing CT, bind it by hand: `pct set <vmid> -mp1 <host-dir>,mp=/opt/camstack/backups`,
+On an existing CT, bind it by hand: `pct set <vmid> -mp1 <host-dir>,mp=/opt/dominevo/backups`,
 owned on the host by the CT's uid 1001 (`100000 + 1001` with the default idmap).
 
 ## Accelerators (GPU, NPU, Coral)
@@ -162,7 +162,7 @@ read-only, nothing is sent): it lists the accelerators, NVIDIA cards included,
 and the `devN:` lines.
 
 With `PASS_ACCEL=auto` (the default) the installer passes what the host has,
-and uncomments the matching lines in `/opt/camstack/docker-compose.yml`:
+and uncomments the matching lines in `/opt/dominevo/docker-compose.yml`:
 
 | Device | Detected by | Into the CT |
 | --- | --- | --- |
@@ -170,15 +170,15 @@ and uncomments the matching lines in `/opt/camstack/docker-compose.yml`:
 | Intel NPU / AMD XDNA | `/dev/accel/accel*` | `devN: …,gid=<render>,mode=0660` |
 | Coral PCIe / M.2 | `/dev/apex_*` (needs the host driver) | `devN: /dev/apex_N,gid=<render>,mode=0660` |
 | Coral USB | USB id `1a6e:089a` / `18d1:9302` | `lxc.cgroup2.devices.allow: c 189:* rwm` + bind of `/dev/bus/usb` |
-| NVIDIA | never automatic | host driver, the same driver in the CT, NVIDIA Container Toolkit, then `gpus: all` and `IMAGE_TAG=ghcr.io/camstack/camstack:nvidia-latest` (`nvidia-legacy-latest` for GTX 10 / 9) |
-| Older Intel iGPU (Gen8-Gen11) | as Intel iGPU | install with `IMAGE_TAG=ghcr.io/camstack/camstack:intel-legacy-latest` |
+| NVIDIA | never automatic | host driver, the same driver in the CT, NVIDIA Container Toolkit, then `gpus: all` and `IMAGE_TAG=ghcr.io/dominevo/dominevo:nvidia-latest` (`nvidia-legacy-latest` for GTX 10 / 9) |
+| Older Intel iGPU (Gen8-Gen11) | as Intel iGPU | install with `IMAGE_TAG=ghcr.io/dominevo/dominevo:intel-legacy-latest` |
 
 The card is passed by its PCI path because `/dev/dri/cardN` follows probe order and can change between boots (with or without a boot framebuffer the same iGPU is `card0` or `card1`); a CT whose `devN` names a node that is gone does not start (`Device /dev/dri/card1 does not exist`). Re-running the install rewrites an existing `/dev/dri/cardN` entry to the PCI path. `renderD*` keeps its name, because Dominevo opens `/dev/dri/renderD128` by name.
 
 Every device line in the compose is commented per hardware; Docker refuses to
 start with a device the CT does not have, so uncomment only what you passed.
 No `group_add` is needed: the image entrypoint makes each passed node openable
-by the `camstack` user (and drops supplementary groups, so `group_add` would
+by the `dominevo` user (and drops supplementary groups, so `group_add` would
 not reach it anyway). A Coral USB in an unprivileged CT also needs a host udev
 rule making it `0666` for both of its ids (`1a6e:089a` before the firmware
 loads, `18d1:9302` after); the installer writes
@@ -195,7 +195,7 @@ pct set $CT -dev1 /dev/accel/accel0,gid=993,mode=0660     # Intel NPU / AMD XDNA
 pct set $CT -dev2 /dev/apex_0,gid=993,mode=0660           # Coral PCIe unit 1
 pct set $CT -dev3 /dev/apex_1,gid=993,mode=0660           # Coral PCIe unit 2
 pct reboot $CT
-# then uncomment the same nodes under devices: in /opt/camstack/docker-compose.yml
+# then uncomment the same nodes under devices: in /opt/dominevo/docker-compose.yml
 ```
 
 ### Coral PCIe / M.2 host driver (opt-in)
@@ -209,7 +209,7 @@ available), creates the `apex` group and the udev rule
 install and never reboots for you:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \
+curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-dominevo-proxmox.sh \
   | bash -s -- --install-coral-pcie-driver
 reboot                  # load on a clean boot
 ls -l /dev/apex_*       # expect crw-rw---- root apex
@@ -224,7 +224,7 @@ and enable the device per node, as in the guide.
 
 The installer does not mount a `docker-entrypoint.sh`; the image's own handles
 `/dev/dri`, `/dev/accel`, `/dev/apex_*` and Coral USB. If an older CT's compose
-mounts a host copy (`/opt/camstack/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint.sh`),
+mounts a host copy (`/opt/dominevo/docker-entrypoint.sh:/usr/local/bin/docker-entrypoint.sh`),
 remove that mount once the image is newer than v1.2.583: a mounted copy hides
 every later entrypoint fix, and one without `/dev/apex_*` in its device `chown`
 loop leaves a PCIe Coral `device-not-accessible`.

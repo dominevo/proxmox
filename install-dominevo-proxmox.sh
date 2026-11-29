@@ -2,9 +2,9 @@
 # Install Dominevo into a Proxmox VE LXC (Ubuntu 24.04 + Docker CE + amd image).
 # Run on the PVE HOST (needs `pct`), not inside a container.
 #
-#   ROLE=hub  VMID=200 bash install-camstack-proxmox.sh
-#   ROLE=agent VMID=201 CAMSTACK_HUB_ADDRESS=192.168.1.9 \
-#     CAMSTACK_NODE_ID=amd-proxmox bash install-camstack-proxmox.sh
+#   ROLE=hub  VMID=200 bash install-dominevo-proxmox.sh
+#   ROLE=agent VMID=201 DOMINEVO_HUB_ADDRESS=192.168.1.9 \
+#     DOMINEVO_NODE_ID=amd-proxmox bash install-dominevo-proxmox.sh
 #
 # Hub and agent on the same machine = two CTs (host networking collides otherwise).
 #
@@ -13,7 +13,7 @@
 # Coral USB. PASS_ACCEL=none skips all of it.
 #
 # Opt-in, separate host step (never run by an install):
-#   bash install-camstack-proxmox.sh --install-coral-pcie-driver
+#   bash install-dominevo-proxmox.sh --install-coral-pcie-driver
 #   (curl … | bash -s -- --install-coral-pcie-driver)
 set -euo pipefail
 
@@ -32,11 +32,11 @@ esac
 
 if [ "$ROLE" = "hub" ]; then
   VMID="${VMID:-200}"
-  HOSTNAME="${HOSTNAME_CT:-camstack}"
+  HOSTNAME="${HOSTNAME_CT:-dominevo}"
   COMPOSE_NAME="hub.yml"
 else
   VMID="${VMID:-201}"
-  HOSTNAME="${HOSTNAME_CT:-camstack-agent}"
+  HOSTNAME="${HOSTNAME_CT:-dominevo-agent}"
   COMPOSE_NAME="agent.yml"
 fi
 
@@ -45,13 +45,13 @@ MEMORY_MB="${MEMORY_MB:-8192}"
 SWAP_MB="${SWAP_MB:-2048}"
 DISK_GB="${DISK_GB:-64}"
 BRIDGE="${BRIDGE:-vmbr0}"
-IMAGE_TAG="${IMAGE_TAG:-ghcr.io/camstack/camstack:amd-latest}"
-# Optional: host directory for recordings, bound at /opt/camstack/recordings
-# in the CT (same path Docker maps to CAMSTACK_MEDIA_ROOT). Prefer attaching
-# a real HD later with setup-camstack-recordings-volume.sh if unknown now.
+IMAGE_TAG="${IMAGE_TAG:-ghcr.io/dominevo/dominevo:amd-latest}"
+# Optional: host directory for recordings, bound at /opt/dominevo/recordings
+# in the CT (same path Docker maps to DOMINEVO_MEDIA_ROOT). Prefer attaching
+# a real HD later with setup-dominevo-recordings-volume.sh if unknown now.
 RECORDINGS_HOST_PATH="${RECORDINGS_HOST_PATH:-}"
-# Optional: host directory for backup archives, bound at /opt/camstack/backups
-# in the CT (the path Docker maps to /backups = CAMSTACK_BACKUP_ROOT). Unset
+# Optional: host directory for backup archives, bound at /opt/dominevo/backups
+# in the CT (the path Docker maps to /backups = DOMINEVO_BACKUP_ROOT). Unset
 # keeps the archives on the CT rootfs.
 BACKUPS_HOST_PATH="${BACKUPS_HOST_PATH:-}"
 FORCE="${FORCE:-}"
@@ -108,7 +108,7 @@ install_coral_pcie_driver() {
   echo "  ls -l /dev/apex_*    # expect crw-rw---- root apex"
   echo "A new install passes /dev/apex_* into the CT on its own. For an existing CT:"
   echo "  pct set <ct> -devN /dev/apex_0,gid=993,mode=0660   # one per unit, then pct reboot <ct>"
-  echo "  and uncomment the matching /dev/apex_N line in /opt/camstack/docker-compose.yml."
+  echo "  and uncomment the matching /dev/apex_N line in /opt/dominevo/docker-compose.yml."
 }
 
 if [ -n "$INSTALL_CORAL_PCIE_DRIVER" ]; then
@@ -120,10 +120,10 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 COMPOSE_SRC="$SCRIPT_DIR/compose/$COMPOSE_NAME"
 if [ ! -f "$COMPOSE_SRC" ]; then
   # curl|bash: compose files sit next to this script on the same raw GitHub tree
-  RAW_BASE="${CAMSTACK_PROXMOX_RAW:-https://raw.githubusercontent.com/dominevo/proxmox/main}"
-  mkdir -p /tmp/camstack-proxmox-compose
-  curl -fsSL "$RAW_BASE/compose/$COMPOSE_NAME" -o "/tmp/camstack-proxmox-compose/$COMPOSE_NAME"
-  COMPOSE_SRC="/tmp/camstack-proxmox-compose/$COMPOSE_NAME"
+  RAW_BASE="${DOMINEVO_PROXMOX_RAW:-https://raw.githubusercontent.com/dominevo/proxmox/main}"
+  mkdir -p /tmp/dominevo-proxmox-compose
+  curl -fsSL "$RAW_BASE/compose/$COMPOSE_NAME" -o "/tmp/dominevo-proxmox-compose/$COMPOSE_NAME"
+  COMPOSE_SRC="/tmp/dominevo-proxmox-compose/$COMPOSE_NAME"
 fi
 
 echo "=== Dominevo Proxmox install ==="
@@ -180,13 +180,13 @@ CREATE_ARGS=(
 if [ -n "$RECORDINGS_HOST_PATH" ]; then
   mkdir -p "$RECORDINGS_HOST_PATH"
   # Ownership fixed after create (idmap known); mount path matches compose.
-  CREATE_ARGS+=(--mp0 "${RECORDINGS_HOST_PATH},mp=/opt/camstack/recordings")
-  echo "Recordings host path: $RECORDINGS_HOST_PATH → /opt/camstack/recordings"
+  CREATE_ARGS+=(--mp0 "${RECORDINGS_HOST_PATH},mp=/opt/dominevo/recordings")
+  echo "Recordings host path: $RECORDINGS_HOST_PATH → /opt/dominevo/recordings"
 fi
 if [ -n "$BACKUPS_HOST_PATH" ]; then
   mkdir -p "$BACKUPS_HOST_PATH"
-  CREATE_ARGS+=(--mp1 "${BACKUPS_HOST_PATH},mp=/opt/camstack/backups")
-  echo "Backups host path: $BACKUPS_HOST_PATH → /opt/camstack/backups"
+  CREATE_ARGS+=(--mp1 "${BACKUPS_HOST_PATH},mp=/opt/dominevo/backups")
+  echo "Backups host path: $BACKUPS_HOST_PATH → /opt/dominevo/backups"
 fi
 
 echo "Creating CT $VMID on $STORAGE…"
@@ -269,7 +269,7 @@ repair_stale_dri() {
 }
 
 # gid = the group INSIDE the CT that owns the node; the image entrypoint then
-# chowns it to `camstack` in the Docker container.
+# chowns it to `dominevo` in the Docker container.
 pass_dev() {
   local path=$1 mode=$2 marker=$3
   [ -e "$path" ] || return 0
@@ -315,7 +315,7 @@ if [ "$PASS_ACCEL" = "auto" ]; then
   if lspci -n 2>/dev/null | grep -q ' 1ac1:089a' && ! compgen -G '/dev/apex_*' >/dev/null; then
     echo "  Coral PCIe/M.2 card found but no /dev/apex_* node: the host driver is missing."
     echo "  Install it on this host (opt-in), then reboot and re-run the install:"
-    echo "    curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-camstack-proxmox.sh \\"
+    echo "    curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/install-dominevo-proxmox.sh \\"
     echo "      | bash -s -- --install-coral-pcie-driver"
   fi
   if coral_usb_present; then
@@ -343,8 +343,8 @@ RULES
   fi
   if [ -e /dev/nvidia0 ]; then
     echo "  NVIDIA GPU found: not passed automatically (needs the driver in the CT and the"
-    echo "  NVIDIA Container Toolkit); see 'gpus: all' in /opt/camstack/docker-compose.yml."
-    echo "  Use IMAGE_TAG=ghcr.io/camstack/camstack:nvidia-latest (nvidia-legacy-latest for GTX 10 / 9)."
+    echo "  NVIDIA Container Toolkit); see 'gpus: all' in /opt/dominevo/docker-compose.yml."
+    echo "  Use IMAGE_TAG=ghcr.io/dominevo/dominevo:nvidia-latest (nvidia-legacy-latest for GTX 10 / 9)."
   fi
 fi
 
@@ -380,19 +380,19 @@ echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.
 apt-get update -qq
 apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-compose-plugin
 systemctl enable --now docker
-mkdir -p /opt/camstack/{data,backups,recordings}
-# The image entrypoint does `mkdir -p /data/addons/@camstack` as root and only
-# non-recursively chowns `/data/addons`. That left `@camstack` root-owned so
-# the camstack user could not seed AGENT_PACKAGES (empty pipeline on a fresh
-# AMD agent, 2026-10-10). Pre-create the scope as uid 1001 (image `camstack`)
+mkdir -p /opt/dominevo/{data,backups,recordings}
+# The image entrypoint does `mkdir -p /data/addons/@dominevo` as root and only
+# non-recursively chowns `/data/addons`. That left `@dominevo` root-owned so
+# the dominevo user could not seed AGENT_PACKAGES (empty pipeline on a fresh
+# AMD agent, 2026-10-10). Pre-create the scope as uid 1001 (image `dominevo`)
 # so first boot can write even before the image entrypoint fix ships.
-mkdir -p /opt/camstack/data/addons/@camstack
-chown -R 1001:1001 /opt/camstack/data
+mkdir -p /opt/dominevo/data/addons/@dominevo
+chown -R 1001:1001 /opt/dominevo/data
 # EVERY dir the compose binds must be writable by uid 1001, recordings too: a
 # fresh dev hub (2026-10-23) got /recordings root:root 0755 and EACCES on
 # /recordings/artifacts. An mp0 host bind mounted here is chowned host-side
 # below (its uid is remapped); a rootfs dir is chowned here.
-for media_dir in /opt/camstack/recordings /opt/camstack/backups; do
+for media_dir in /opt/dominevo/recordings /opt/dominevo/backups; do
   if mountpoint -q "$media_dir"; then
     echo "$media_dir is a host bind — ownership set on the host"
   else
@@ -415,20 +415,20 @@ if [ -n "$RECORDINGS_HOST_PATH" ] || [ -n "$BACKUPS_HOST_PATH" ]; then
   fi
 fi
 if [ -n "$RECORDINGS_HOST_PATH" ]; then
-  mkdir -p "$RECORDINGS_HOST_PATH/.camstack-media"
+  mkdir -p "$RECORDINGS_HOST_PATH/.dominevo-location"
   chown -R "$HOST_UID:$HOST_UID" "$RECORDINGS_HOST_PATH"
   chmod 0750 "$RECORDINGS_HOST_PATH"
-  echo "Recordings host dir owned by uid $HOST_UID (CT camstack)"
+  echo "Recordings host dir owned by uid $HOST_UID (CT dominevo)"
 fi
 if [ -n "$BACKUPS_HOST_PATH" ]; then
   chown -R "$HOST_UID:$HOST_UID" "$BACKUPS_HOST_PATH"
   chmod 0750 "$BACKUPS_HOST_PATH"
-  echo "Backups host dir owned by uid $HOST_UID (CT camstack)"
+  echo "Backups host dir owned by uid $HOST_UID (CT dominevo)"
 fi
 
 # Compose file into the CT
 COMPOSE_TMP=$(mktemp)
-sed "s|ghcr.io/camstack/camstack:amd-latest|${IMAGE_TAG}|g" "$COMPOSE_SRC" > "$COMPOSE_TMP"
+sed "s|ghcr.io/dominevo/dominevo:amd-latest|${IMAGE_TAG}|g" "$COMPOSE_SRC" > "$COMPOSE_TMP"
 # Uncomment the device lines for what was passed into the CT; the rest stay
 # commented for the operator to enable later.
 if [ "${#ENABLED_MARKERS[@]}" -gt 0 ]; then
@@ -444,18 +444,18 @@ done
 # Inject agent env defaults into a .env next to compose
 ENV_TMP=$(mktemp)
 {
-  echo "CAMSTACK_HUB_ADDRESS=${CAMSTACK_HUB_ADDRESS:-}"
-  echo "CAMSTACK_HUB_URL=${CAMSTACK_HUB_URL:-}"
-  echo "CAMSTACK_NODE_ID=${CAMSTACK_NODE_ID:-$HOSTNAME}"
-  echo "CAMSTACK_AGENT_NAME=${CAMSTACK_AGENT_NAME:-}"
+  echo "DOMINEVO_HUB_ADDRESS=${DOMINEVO_HUB_ADDRESS:-}"
+  echo "DOMINEVO_HUB_URL=${DOMINEVO_HUB_URL:-}"
+  echo "DOMINEVO_NODE_ID=${DOMINEVO_NODE_ID:-$HOSTNAME}"
+  echo "DOMINEVO_AGENT_NAME=${DOMINEVO_AGENT_NAME:-}"
   echo "TZ=${TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || echo UTC)}"
 } > "$ENV_TMP"
-pct push "$VMID" "$COMPOSE_TMP" /opt/camstack/docker-compose.yml
-pct push "$VMID" "$ENV_TMP" /opt/camstack/.env
+pct push "$VMID" "$COMPOSE_TMP" /opt/dominevo/docker-compose.yml
+pct push "$VMID" "$ENV_TMP" /opt/dominevo/.env
 rm -f "$COMPOSE_TMP" "$ENV_TMP"
 
 echo "Pulling image and starting Dominevo…"
-pct exec "$VMID" -- bash -c 'cd /opt/camstack && docker compose --env-file .env pull && docker compose --env-file .env up -d'
+pct exec "$VMID" -- bash -c 'cd /opt/dominevo && docker compose --env-file .env pull && docker compose --env-file .env up -d'
 
 CT_IP=$(pct exec "$VMID" -- bash -c "ip -4 -o addr show eth0 | awk '{print \$4}' | cut -d/ -f1" | head -1 || true)
 echo ""
@@ -470,17 +470,17 @@ else
   echo "  - confirm the same six-digit code on the hub and on the agent page http://${CT_IP:-<ct-ip>}:4444"
 fi
 echo "Enter CT: pct enter $VMID"
-echo "Logs:     pct exec $VMID -- docker compose -f /opt/camstack/docker-compose.yml logs -f"
+echo "Logs:     pct exec $VMID -- docker compose -f /opt/dominevo/docker-compose.yml logs -f"
 if [ -z "$RECORDINGS_HOST_PATH" ]; then
   echo ""
-  echo "Recordings are on the CT rootfs (/opt/camstack/recordings) — fine for smoke tests."
+  echo "Recordings are on the CT rootfs (/opt/dominevo/recordings) — fine for smoke tests."
   echo "When you attach a real HD, bind it with (on this PVE host):"
-  echo "  curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-camstack-recordings-volume.sh \\"
-  echo "    | VMID=$VMID bash -s -- /mnt/<your-hd>/camstack-$ROLE"
+  echo "  curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-dominevo-recordings-volume.sh \\"
+  echo "    | VMID=$VMID bash -s -- /mnt/<your-hd>/dominevo-$ROLE"
   echo "  # or:  … bash -s -- --storage <pve-directory-storage-id>"
 fi
 if [ -z "$BACKUPS_HOST_PATH" ]; then
   echo ""
-  echo "Backup archives are on the CT rootfs (/opt/camstack/backups). To keep them on"
-  echo "another disk, reinstall with BACKUPS_HOST_PATH=/mnt/<disk>/camstack-backups."
+  echo "Backup archives are on the CT rootfs (/opt/dominevo/backups). To keep them on"
+  echo "another disk, reinstall with BACKUPS_HOST_PATH=/mnt/<disk>/dominevo-backups."
 fi

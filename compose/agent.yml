@@ -1,9 +1,9 @@
-# Dominevo agent on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
-# into /opt/camstack/docker-compose.yml inside the LXC.
+# Dominevo agent on Proxmox (AMD image). Installed by install-dominevo-proxmox.sh
+# into /opt/dominevo/docker-compose.yml inside the LXC.
 services:
-  camstack:
-    image: ghcr.io/camstack/camstack:amd-latest
-    container_name: camstack-agent
+  dominevo:
+    image: ghcr.io/dominevo/dominevo:amd-latest
+    container_name: dominevo-agent
     restart: unless-stopped
     network_mode: host
     pids_limit: 8192
@@ -25,48 +25,48 @@ services:
       # - 'c 189:* rmw'                           #@usb
     # NVIDIA (CUDA): needs the NVIDIA driver in the CT (same version as the
     # host) and the NVIDIA Container Toolkit; the installer never enables it.
-    # Also set image: to ghcr.io/camstack/camstack:nvidia-latest (RTX 20+ /
+    # Also set image: to ghcr.io/dominevo/dominevo:nvidia-latest (RTX 20+ /
     # GTX 16) or :nvidia-legacy-latest (GTX 10 / 9), or install with IMAGE_TAG.
     # gpus: all
     # No group_add is needed for any device above: the image entrypoint chowns
-    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `camstack` and
+    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `dominevo` and
     # opens Coral USB nodes, then drops supplementary groups (gosu).
     volumes:
-      - /opt/camstack/data:/data
-      - /opt/camstack/backups:/backups
-      - /opt/camstack/recordings:/recordings
+      - /opt/dominevo/data:/data
+      - /opt/dominevo/backups:/backups
+      - /opt/dominevo/recordings:/recordings
       # Optional: a second disk for media, added later as a storage location
       # from the admin UI (Storage). Mount it at any free container path, e.g.
-      # - /mnt/fast-ssd/camstack:/media-fast
+      # - /mnt/fast-ssd/dominevo:/media-fast
     environment:
       # hub | agent. One image serves both roles; this picks which at boot.
-      - CAMSTACK_ROLE=agent
+      - DOMINEVO_ROLE=agent
       # Container path every recording and event file is written under. Must
       # match the recordings volume below, or media lands in /data.
-      - CAMSTACK_MEDIA_ROOT=/recordings
+      - DOMINEVO_MEDIA_ROOT=/recordings
       # true | false. Keep false: nodes then advertise their IP instead of a
       # container hostname the other machines cannot resolve, so a
       # multi-machine cluster forms. true only for a single-host test setup.
-      - CAMSTACK_MOLECULER_USE_HOSTNAME=false
+      - DOMINEVO_MOLECULER_USE_HOSTNAME=false
       # trace | debug | info | warn | error. Forked addon runners inherit it.
-      - CAMSTACK_LOG_LEVEL=info
+      - DOMINEVO_LOG_LEVEL=info
       # The node's default time zone (IANA, e.g. Europe/Rome). Unset or empty
       # means UTC. The install script fills it from the Proxmox host.
       - TZ=${TZ:-UTC}
       # Set by the install script when provided. All may stay blank: the agent
       # is then found on the network and paired from the hub (Cluster → Nodes).
       # IP or hostname of the hub to join.
-      - CAMSTACK_HUB_ADDRESS=${CAMSTACK_HUB_ADDRESS:-}
+      - DOMINEVO_HUB_ADDRESS=${DOMINEVO_HUB_ADDRESS:-}
       # Full hub URL (e.g. https://10.0.0.5:4443), only for a non-default port
-      # or a proxy; blank derives it from CAMSTACK_HUB_ADDRESS.
-      - CAMSTACK_HUB_URL=${CAMSTACK_HUB_URL:-}
+      # or a proxy; blank derives it from DOMINEVO_HUB_ADDRESS.
+      - DOMINEVO_HUB_URL=${DOMINEVO_HUB_URL:-}
       # Stable, unique id of this agent (e.g. gpu-box). Never change it once
       # the hub knows it. Blank = the container hostname.
-      - CAMSTACK_NODE_ID=${CAMSTACK_NODE_ID:-}
+      - DOMINEVO_NODE_ID=${DOMINEVO_NODE_ID:-}
       # Label in the topology view. Blank = the node id.
-      - CAMSTACK_AGENT_NAME=${CAMSTACK_AGENT_NAME:-}
+      - DOMINEVO_AGENT_NAME=${DOMINEVO_AGENT_NAME:-}
       # Optional (default shown): port of the agent status page and API.
-      # - CAMSTACK_STATUS_PORT=4444
+      # - DOMINEVO_STATUS_PORT=4444
     logging:
       driver: json-file
       options:

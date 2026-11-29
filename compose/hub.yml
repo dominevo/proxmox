@@ -1,9 +1,9 @@
-# Dominevo hub on Proxmox (AMD image). Installed by install-camstack-proxmox.sh
-# into /opt/camstack/docker-compose.yml inside the LXC.
+# Dominevo hub on Proxmox (AMD image). Installed by install-dominevo-proxmox.sh
+# into /opt/dominevo/docker-compose.yml inside the LXC.
 services:
-  camstack:
-    image: ghcr.io/camstack/camstack:amd-latest
-    container_name: camstack
+  dominevo:
+    image: ghcr.io/dominevo/dominevo:amd-latest
+    container_name: dominevo
     restart: unless-stopped
     network_mode: host
     pids_limit: 8192
@@ -25,39 +25,39 @@ services:
       # - 'c 189:* rmw'                           #@usb
     # NVIDIA (CUDA): needs the NVIDIA driver in the CT (same version as the
     # host) and the NVIDIA Container Toolkit; the installer never enables it.
-    # Also set image: to ghcr.io/camstack/camstack:nvidia-latest (RTX 20+ /
+    # Also set image: to ghcr.io/dominevo/dominevo:nvidia-latest (RTX 20+ /
     # GTX 16) or :nvidia-legacy-latest (GTX 10 / 9), or install with IMAGE_TAG.
     # gpus: all
     # No group_add is needed for any device above: the image entrypoint chowns
-    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `camstack` and
+    # every passed /dev/dri, /dev/accel and /dev/apex_* node to `dominevo` and
     # opens Coral USB nodes, then drops supplementary groups (gosu).
     volumes:
-      - /opt/camstack/data:/data
-      - /opt/camstack/backups:/backups
+      - /opt/dominevo/data:/data
+      - /opt/dominevo/backups:/backups
       # Prefer a host HD bind-mounted at this CT path (see
-      # setup-camstack-recordings-volume.sh). Rootfs is fine only for smoke tests.
-      - /opt/camstack/recordings:/recordings
+      # setup-dominevo-recordings-volume.sh). Rootfs is fine only for smoke tests.
+      - /opt/dominevo/recordings:/recordings
       # Optional: a second disk for media, added later as a storage location
       # from the admin UI (Storage). Mount it at any free container path, e.g.
-      # - /mnt/fast-ssd/camstack:/media-fast
+      # - /mnt/fast-ssd/dominevo:/media-fast
     environment:
       # hub | agent. One image serves both roles; this picks which at boot.
-      - CAMSTACK_ROLE=hub
+      - DOMINEVO_ROLE=hub
       # Container path every recording and event file is written under. Must
       # match the recordings volume below, or media lands in /data.
-      - CAMSTACK_MEDIA_ROOT=/recordings
+      - DOMINEVO_MEDIA_ROOT=/recordings
       # true | false. Keep false: nodes then advertise their IP instead of a
       # container hostname the other machines cannot resolve, so a
       # multi-machine cluster forms. true only for a single-host test setup.
-      - CAMSTACK_MOLECULER_USE_HOSTNAME=false
+      - DOMINEVO_MOLECULER_USE_HOSTNAME=false
       # trace | debug | info | warn | error. Forked addon runners inherit it.
-      - CAMSTACK_LOG_LEVEL=info
+      - DOMINEVO_LOG_LEVEL=info
       # The node's default time zone (IANA, e.g. Europe/Rome). Unset or empty
       # means UTC. The install script fills it from the Proxmox host.
       - TZ=${TZ:-UTC}
       # Optional (defaults shown): port and bind address of the admin UI / API.
-      # - CAMSTACK_PORT=4443
-      # - CAMSTACK_HOST=0.0.0.0
+      # - DOMINEVO_PORT=4443
+      # - DOMINEVO_HOST=0.0.0.0
       # No password, token or key is ever read from the environment: the first
       # boot creates admin / changeme, and agents are paired from Cluster → Nodes.
     logging:
