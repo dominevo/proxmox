@@ -125,7 +125,7 @@ echo "CT mount:  $CT_MP"
 
 mkdir -p "$HOST_DIR"
 # Marker so operators can see the volume was prepared for Dominevo
-mkdir -p "$HOST_DIR/.dominevo-location"
+mkdir -p "$HOST_DIR/.dominevo-media"
 chown -R "$HOST_UID:$HOST_GID" "$HOST_DIR"
 chmod 0750 "$HOST_DIR"
 # Writable by the mapped user only (not world-writable).

@@ -118,7 +118,7 @@ curl -fsSL https://raw.githubusercontent.com/dominevo/proxmox/main/setup-dominev
 2. **One subdirectory per CT** if hub-dev and agent share the disk  
    (`…/dominevo-hub` and `…/dominevo-agent`) — never the same directory on two VMIDs.
 3. Run the setup script on the **PVE host** (needs `pct`). It will:
-   - create the dir + `.dominevo-location` marker
+   - create the dir + `.dominevo-media` marker
    - `chown` to the unprivileged idmap for container uid `1001` (usually host `101001`)
    - `pct set -mpN <host>,mp=/opt/dominevo/recordings`
    - restart the CT and `docker compose up -d`

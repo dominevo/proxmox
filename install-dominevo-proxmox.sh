@@ -415,7 +415,7 @@ if [ -n "$RECORDINGS_HOST_PATH" ] || [ -n "$BACKUPS_HOST_PATH" ]; then
   fi
 fi
 if [ -n "$RECORDINGS_HOST_PATH" ]; then
-  mkdir -p "$RECORDINGS_HOST_PATH/.dominevo-location"
+  mkdir -p "$RECORDINGS_HOST_PATH/.dominevo-media"
   chown -R "$HOST_UID:$HOST_UID" "$RECORDINGS_HOST_PATH"
   chmod 0750 "$RECORDINGS_HOST_PATH"
   echo "Recordings host dir owned by uid $HOST_UID (CT dominevo)"
