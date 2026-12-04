@@ -40,6 +40,9 @@ services:
       # Optional: a second disk for media, added later as a storage location
       # from the admin UI (Storage). Mount it at any free container path, e.g.
       # - /mnt/fast-ssd/dominevo:/media-fast
+      # Optional, ONVIF export macvlan mode only. It gives Dominevo control of Docker in
+      # this CT, and that mode needs the hub on a macvlan network, not host networking.
+      # - /var/run/docker.sock:/var/run/docker.sock
     environment:
       # hub | agent. One image serves both roles; this picks which at boot.
       - DOMINEVO_ROLE=hub
